@@ -1,0 +1,9 @@
+.git
+.idea
+vendor
+var/cache/*
+var/logs/*
+var/sessions/*
+app/config/parameters.yml
+*.sql
+.DS_Store

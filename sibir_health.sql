@@ -7,6 +7,8 @@
 -- Server version: 5.7.21
 -- PHP Version: 7.2.4
 
+SET FOREIGN_KEY_CHECKS = 0;
+
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 SET AUTOCOMMIT = 0;
 START TRANSACTION;
@@ -714,6 +716,7 @@ CREATE TABLE IF NOT EXISTS `users` (
 -- Dumping data for table `users`
 --
 
+-- These passwords are not valid, so even if you'd unhash them, they would not work.
 INSERT INTO `users` (`id`, `username`, `email`, `password`, `date_registered`, `authority_level`) VALUES
 (5, 'cyecize', 'cyecize@abv.bg', '$2y$13$lHHLT0KuOTB.6cOczHgr0eJaSe6cOIi5YpkJjhpSrPG2DBTSubcaW', '2018-04-22 23:08:19', 0),
 (21, 'smoke', 'smoke@abv.bg', '$2y$13$76.IpI73QZ31T/UH0nmkkeDukl8QYs1kyoIgeLICTbEn1rmgKoHXm', '2018-04-27 21:33:32', 2),
@@ -772,3 +775,5 @@ COMMIT;
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+
+SET FOREIGN_KEY_CHECKS = 1;
