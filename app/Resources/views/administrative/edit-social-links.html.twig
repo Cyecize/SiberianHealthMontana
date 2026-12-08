@@ -5,14 +5,46 @@
 
 {% block body %}
 
-    {% include 'template-parts/banner-generic.html.twig' with {'pageTitle':'Редакция на линкове'} %}
+    {% include 'administrative/title-template-part.html.twig' with {'title':'Промяна на социални линкове'} %}
+    {% embed 'template-parts/error-success-pair.html.twig' %} {% endembed %}
 
-    <div class="control-container">
-        {% for link in informator.getSocialLinks %}
-            <div style="display:inline-block; color: white;">
-                <a href="{{ link.link }}" style="text-decoration: none;">
-                    <span class="fa {{ link.icon }}"></span></a>
+    <div class="main-content clearfix">
+        <div class="row">
+            <div class="span12">
+                <h4>Съществуващи социални линкове</h4>
+                {% if socialLinks is empty %}
+                    <p class="alert alert-info">Няма добавени социални линкове.</p>
+                {% else %}
+                    {% for link in socialLinks %}
+                        <div class="well well-small">
+                            <form method="post" action="{{ path('edit_social_links') }}" class="form-inline" style="display:inline-block; margin: 0;">
+                                <input type="hidden" name="action" value="edit">
+                                <input type="hidden" name="id" value="{{ link.id }}">
+                                <span style="display:inline-block; width: 30px; text-align:center;">
+                                    <i class="fa {{ link.icon }} fa-lg"></i>
+                                </span>
+                                <input type="text" name="icon" value="{{ link.icon }}" class="input-medium" placeholder="fa-facebook" required>
+                                <input type="text" name="link" value="{{ link.link }}" class="input-xlarge" placeholder="https://..." required>
+                                <button type="submit" class="btn btn-primary">Запази</button>
+                            </form>
+                            <form method="post" action="{{ path('edit_social_links') }}" class="form-inline" style="display:inline-block; margin: 0 0 0 8px;" onsubmit="return confirm('Изтриване на този социален линк?');">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="id" value="{{ link.id }}">
+                                <button type="submit" class="btn btn-danger">Изтрий</button>
+                            </form>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                <hr>
+                <h4>Добави нов социален линк</h4>
+                <form method="post" action="{{ path('edit_social_links') }}" class="form-inline">
+                    <input type="hidden" name="action" value="add">
+                    <input type="text" name="icon" class="input-medium" placeholder="Икона (напр. fa-facebook)" required>
+                    <input type="text" name="link" class="input-xlarge" placeholder="URL (напр. https://facebook.com/...)" required>
+                    <button type="submit" class="btn btn-success">Добави</button>
+                </form>
             </div>
-        {% endfor %}
+        </div>
     </div>
 {% endblock %}

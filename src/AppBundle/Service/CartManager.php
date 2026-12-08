@@ -89,7 +89,7 @@ class CartManager
     {
         //prodId   quantity
         $res = array();
-        if (!is_iterable($prods)) {
+        if (!is_array($prods) && !is_object($prods)) {
             return $res;
         }
         foreach ($prods as $id => $quantity) {

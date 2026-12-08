@@ -105,7 +105,7 @@ class OrdersController extends AbstractController
         if ($order == null)
             return $this->redirectToRoute('homepage');
 
-        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $this->entityManager);
+        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart(), true), $this->entityManager);
         $prods = [];
 
         $relevantPrice = 0.0;
@@ -191,17 +191,19 @@ class OrdersController extends AbstractController
             goto escape;
         }
 
-        $productsArr = json_decode($order->getShoppingCart());
+        $productsArr = json_decode($order->getShoppingCart(), true);
         $email = $order->getEmail();
 
         $prodRepo = $this->entityManager->getRepository(Product::class);
         $entityManager = $this->entityManager;
-        foreach ($productsArr as $id => $quantity) {
-            $prod = $prodRepo->findOneBy(array('id' => $id));
-            if ($prod !== null) {
-                $prod->setSoldCount($prod->getSoldCount() + $quantity);
-                $prod->setQuantity($prod->getQuantity() - $quantity);
-                $entityManager->persist($prod);
+        if (is_array($productsArr)) {
+            foreach ($productsArr as $id => $quantity) {
+                $prod = $prodRepo->findOneBy(array('id' => $id));
+                if ($prod !== null) {
+                    $prod->setSoldCount($prod->getSoldCount() + $quantity);
+                    $prod->setQuantity($prod->getQuantity() - $quantity);
+                    $entityManager->persist($prod);
+                }
             }
         }
         $order->setAccepted(true);
@@ -211,7 +213,7 @@ class OrdersController extends AbstractController
         if ($order->getUserId() != null) {
             $notification = new Notification();
             $notification->setNotificationType("Приета поръчка");
-            $notification->setContent("Вашата поръчка номер <a href = '/user/order/$orderId'> $orderId <a/> беше приета");
+            $notification->setContent("Вашата поръчка номер <a href = '/user/order/$orderId'> $orderId </a> беше приета");
             $targetUser = $this->entityManager->getRepository(User::class)->findOneBy(array('id' => $order->getUserId()));
             if ($targetUser != null)
                 $notificationManager->sendToUser($targetUser, $notification);
@@ -221,7 +223,7 @@ class OrdersController extends AbstractController
         $state['message'] = "OK";
 
         //send mail
-        $forgedProds = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $entityManager);
+        $forgedProds = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart(), true), $entityManager);
         $message = (new Email())
             ->subject("Поръчка в Сибирско Здраве - Монтана")
             ->from(new Address(YamlParametersManager::getMailerUsername(), Config::$MAILER_DISPLAY_NAME))
@@ -286,7 +288,7 @@ class OrdersController extends AbstractController
         if ($order == null)
             return $this->redirectToRoute('homepage');
 
-        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $this->entityManager);
+        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart(), true), $this->entityManager);
         $prods = [];
 
         foreach ($cartProdArr as $product) {

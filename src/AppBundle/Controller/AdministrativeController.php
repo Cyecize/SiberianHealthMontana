@@ -185,7 +185,67 @@ class AdministrativeController extends AbstractController
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function editSocialLinksAction(Request $request)
     {
-        return $this->render('administrative/edit-social-links.html.twig', []);
+        if (!$this->isUserPrivileged($this->getUser())) {
+            return $this->redirectToRoute('homepage');
+        }
+
+        $error = $request->query->get('error');
+        $success = $request->query->get('success');
+        $repo = $this->entityManager->getRepository(SocialLink::class);
+
+        if ($request->isMethod('POST')) {
+            $action = $request->request->get('action');
+
+            if ($action === 'add') {
+                $icon = trim((string) $request->request->get('icon', ''));
+                $url = trim((string) $request->request->get('link', ''));
+                if ($icon === '' || $url === '') {
+                    return $this->redirectToRoute('edit_social_links', ['error' => 'Иконата и линкът са задължителни!']);
+                }
+                $socialLink = new SocialLink();
+                $socialLink->setIcon($icon);
+                $socialLink->setLink($url);
+                $this->entityManager->persist($socialLink);
+                $this->entityManager->flush();
+
+                return $this->redirectToRoute('edit_social_links', ['success' => 'Успешно добавихте социален линк!']);
+            }
+
+            if ($action === 'edit') {
+                $id = $request->request->get('id');
+                $icon = trim((string) $request->request->get('icon', ''));
+                $url = trim((string) $request->request->get('link', ''));
+                $socialLink = $id ? $repo->find($id) : null;
+                if ($socialLink === null) {
+                    return $this->redirectToRoute('edit_social_links', ['error' => 'Линкът не беше намерен!']);
+                }
+                if ($icon === '' || $url === '') {
+                    return $this->redirectToRoute('edit_social_links', ['error' => 'Иконата и линкът са задължителни!']);
+                }
+                $socialLink->setIcon($icon);
+                $socialLink->setLink($url);
+                $this->entityManager->flush();
+
+                return $this->redirectToRoute('edit_social_links', ['success' => 'Успешно обновихте социалния линк!']);
+            }
+
+            if ($action === 'delete') {
+                $id = $request->request->get('id');
+                $socialLink = $id ? $repo->find($id) : null;
+                if ($socialLink !== null) {
+                    $this->entityManager->remove($socialLink);
+                    $this->entityManager->flush();
+                    return $this->redirectToRoute('edit_social_links', ['success' => 'Успешно изтрихте социалния линк!']);
+                }
+                return $this->redirectToRoute('edit_social_links', ['error' => 'Линкът не беше намерен!']);
+            }
+        }
+
+        return $this->render('administrative/edit-social-links.html.twig', [
+            'socialLinks' => $repo->findAll(),
+            'error' => $error,
+            'success' => $success,
+        ]);
     }
 
     #[Route('/admin/addNewProduct', name: 'add_new_product')]

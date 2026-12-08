@@ -173,6 +173,9 @@ SO BLAME Z-Computers for the bad backend ==D JUST KIDDING
                                 <li>
                                     <a href="{{ path('user_orders') }}">Моите поръчки</a>
                                 </li>
+                                {% if informator.isUserAdmin(app.user) %}
+                                    <li><a href="{{ path('admin_panel') }}">Администраторски панел</a></li>
+                                {% endif %}
                                 <li><a href="{{ path('security_logout') }}">Изход</a></li>
                             {% else %}
                                 <li><a href="{{ path('security_login') }}">Вход</a></li>
