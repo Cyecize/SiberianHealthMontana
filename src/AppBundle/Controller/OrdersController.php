@@ -18,35 +18,31 @@ use AppBundle\Entity\User;
 use AppBundle\Service\CartManager;
 use AppBundle\Service\DoctrineNotificationManager;
 use AppBundle\Service\YamlParametersManager;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Route;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
-use Swift_TransportException;
-use Symfony\Bundle\FrameworkBundle\Controller\Controller;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-class OrdersController extends Controller
+class OrdersController extends AbstractController
 {
-    /**
-     * @param User $user
-     * @return bool
-     */
+    public function __construct(private EntityManagerInterface $entityManager)
+    {
+    }
+
     private function isUserPrivileged(User $user)
     {
         if ($user->getAuthorityLevel() <= Config::$ADMIN_USER_LEVEL)
             return true;
         return false;
     }
-    //Admin side of orders
 
-    /**
-     * @Route("/admin/orders/{filter}", name="admin_orders", defaults={"filter"=null})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param $filter
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     * @throws \Doctrine\ORM\NoResultException
-     * @throws \Doctrine\ORM\NonUniqueResultException
-     */
+    #[Route('/admin/orders/{filter}', name: 'admin_orders', defaults: ['filter' => null])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function showOrdersAction(Request $request, $filter)
     {
         if (!$this->isUserPrivileged($this->getUser())) {
@@ -61,7 +57,7 @@ class OrdersController extends Controller
         $maxOrdersPerPage = ConstantValues::$MAX_ORDERS_PER_PAGE;
         $offset = $page * $maxOrdersPerPage - $maxOrdersPerPage;
 
-        $orderRepo = $this->getDoctrine()->getRepository(ProductOrder::class);
+        $orderRepo = $this->entityManager->getRepository(ProductOrder::class);
         $orders = array();
         $ordersCount = 0;
         switch ($filter) {
@@ -95,20 +91,13 @@ class OrdersController extends Controller
 
     }
 
-    /**
-     * @Route("/admin/order/{orderId}", name="admin_edit_order")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param $orderId
-     * @param CartManager $cartManager
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/order/{orderId}', name: 'admin_edit_order')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function adminOrderObserveAction(Request $request, $orderId, CartManager $cartManager)
     {
         if (!$this->isUserPrivileged($this->getUser()))
             return $this->redirectToRoute('homepage');
-        $order = $this->getDoctrine()->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId));
+        $order = $this->entityManager->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId));
 
         $error = $request->get('error');
         $success = $request->get('success');
@@ -116,7 +105,7 @@ class OrdersController extends Controller
         if ($order == null)
             return $this->redirectToRoute('homepage');
 
-        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $this->getDoctrine()->getManager());
+        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $this->entityManager);
         $prods = [];
 
         $relevantPrice = 0.0;
@@ -137,41 +126,34 @@ class OrdersController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/admin/order/remove/{orderId}", name="admin_remove_order", defaults={"orderId"=null}, methods={"POST"})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param $orderId
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/order/remove/{orderId}', name: 'admin_remove_order', defaults: ['orderId' => null], methods: ['POST'])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function removeOrderAction(Request $request, $orderId)
     {
         $state = ['status' => 0, 'message' => null];
         if (!$this->isUserPrivileged($this->getUser())) {
             $state['message'] = "Not authorized";
             $state['status'] = 401;
-            goto  escape;
+            goto escape;
         }
 
-
         $orderId = $request->get('orderId');
-        $order = $this->getDoctrine()->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId));
+        $order = $this->entityManager->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId));
         if ($order == null) {
             $state['message'] = "Order not found";
             $state['status'] = 404;
-            goto  escape;
+            goto escape;
         }
 
         if ($order->getAccepted()) {
             $state['status'] = 405;
             $state['message'] = 'Cannot remove accepted order!';
-            goto  escape;
+            goto escape;
         }
 
-        $entityManage = $this->getDoctrine()->getManager();
+        $entityManage = $this->entityManager;
         $entityManage->remove($order);
         $entityManage->flush();
-
 
         $state['status'] = 200;
         $state['message'] = "OK";
@@ -182,22 +164,12 @@ class OrdersController extends Controller
             [
                 'error' => json_encode($state),
             ]);
-
     }
 
-    /**
-     * @Route("/admin/order/accept/{orderId}", name="admin_accept_order", defaults={"orderId"=null})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param $orderId
-     * @param DoctrineNotificationManager $notificationManager
-     * @param \Swift_Mailer $mailer
-     * @param CartManager $cartManager
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
-    public function acceptOrderAction(Request $request, $orderId, DoctrineNotificationManager $notificationManager, \Swift_Mailer $mailer, CartManager $cartManager)
+    #[Route('/admin/order/accept/{orderId}', name: 'admin_accept_order', defaults: ['orderId' => null])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function acceptOrderAction(Request $request, $orderId, DoctrineNotificationManager $notificationManager, MailerInterface $mailer, CartManager $cartManager)
     {
-
         $state = ['status' => 0, 'message' => null];
         if (!$this->isUserPrivileged($this->getUser())) {
             $state['status'] = 401;
@@ -205,7 +177,7 @@ class OrdersController extends Controller
             goto escape;
         }
 
-        $order = $this->getDoctrine()->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId));
+        $order = $this->entityManager->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId));
 
         if ($order == null) {
             $state['status'] = 404;
@@ -216,30 +188,31 @@ class OrdersController extends Controller
         if ($order->getAccepted()) {
             $state['status'] = 405;
             $state['message'] = 'Order already accepted';
-            goto  escape;
+            goto escape;
         }
 
         $productsArr = json_decode($order->getShoppingCart());
         $email = $order->getEmail();
 
-        $prodRepo = $this->getDoctrine()->getRepository(Product::class);
-        $entityManager = $this->getDoctrine()->getManager();
+        $prodRepo = $this->entityManager->getRepository(Product::class);
+        $entityManager = $this->entityManager;
         foreach ($productsArr as $id => $quantity) {
             $prod = $prodRepo->findOneBy(array('id' => $id));
-            $prod->setSoldCount($prod->getSoldCount() + $quantity);
-            $prod->setQuantity($prod->getQuantity() - $quantity);
-            $entityManager->merge($prod);
+            if ($prod !== null) {
+                $prod->setSoldCount($prod->getSoldCount() + $quantity);
+                $prod->setQuantity($prod->getQuantity() - $quantity);
+                $entityManager->persist($prod);
+            }
         }
         $order->setAccepted(true);
 
         $entityManager->flush();
 
-
         if ($order->getUserId() != null) {
             $notification = new Notification();
             $notification->setNotificationType("Приета поръчка");
             $notification->setContent("Вашата поръчка номер <a href = '/user/order/$orderId'> $orderId <a/> беше приета");
-            $targetUser = $this->getDoctrine()->getRepository(User::class)->findOneBy(array('id' => $order->getUserId()));
+            $targetUser = $this->entityManager->getRepository(User::class)->findOneBy(array('id' => $order->getUserId()));
             if ($targetUser != null)
                 $notificationManager->sendToUser($targetUser, $notification);
         }
@@ -249,19 +222,18 @@ class OrdersController extends Controller
 
         //send mail
         $forgedProds = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $entityManager);
-        $message = (new \Swift_Message("Поръчка в Сибирско Здраве - Монтана"))
-            ->setFrom([YamlParametersManager::getMailerUsername() => Config::$MAILER_DISPLAY_NAME])
-            ->setTo($order->getEmail())
-            ->setBody($this->renderView(
+        $message = (new Email())
+            ->subject("Поръчка в Сибирско Здраве - Монтана")
+            ->from(new Address(YamlParametersManager::getMailerUsername(), Config::$MAILER_DISPLAY_NAME))
+            ->to($order->getEmail())
+            ->html($this->renderView(
                 'mailing/order-accepted-message.html.twig',
-                array('order'=>$order, 'forgedProducts'=>$forgedProds)
-            ),
-                'text/html');
+                array('order' => $order, 'forgedProducts' => $forgedProds)
+            ));
 
         try {
             $mailer->send($message);
-        } catch (Swift_TransportException $e){
-
+        } catch (TransportExceptionInterface $e) {
         }
         //end sendEmail
 
@@ -273,19 +245,8 @@ class OrdersController extends Controller
             ]);
     }
 
-
-
-    //user side of orders
-
-    /**
-     * @Route("/user/orders/all", name="user_orders")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
-     * @throws \Doctrine\ORM\NoResultException
-     * @throws \Doctrine\ORM\NonUniqueResultException
-     */
+    #[Route('/user/orders/all', name: 'user_orders')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function showUserOrdersAction(Request $request)
     {
         $error = $request->get('error');
@@ -297,11 +258,9 @@ class OrdersController extends Controller
         $maxOrdersPerPage = ConstantValues::$MAX_ORDERS_PER_PAGE;
         $offset = $page * $maxOrdersPerPage - $maxOrdersPerPage;
 
-
         $user = $this->getUser();
-        $orders = $this->getDoctrine()->getRepository(ProductOrder::class)->findBy(array('userId' => $user->getId()), array(), $maxOrdersPerPage, $offset);
-        $ordersCount = $this->getDoctrine()->getRepository(ProductOrder::class)->getOrdersCountForUser($user);
-
+        $orders = $this->entityManager->getRepository(ProductOrder::class)->findBy(array('userId' => $user->getId()), array(), $maxOrdersPerPage, $offset);
+        $ordersCount = $this->entityManager->getRepository(ProductOrder::class)->getOrdersCountForUser($user);
 
         $pages = ceil($ordersCount / $maxOrdersPerPage);
         if ($pages < 1)
@@ -319,21 +278,15 @@ class OrdersController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/user/order/{orderId}", name="user_single_order")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param $orderId
-     * @param CartManager $cartManager
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/user/order/{orderId}', name: 'user_single_order')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function userOrderObserveAction(Request $request, $orderId, CartManager $cartManager)
     {
-        $order = $this->getDoctrine()->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId, 'userId' => $this->getUser()->getId()));
+        $order = $this->entityManager->getRepository(ProductOrder::class)->findOneBy(array('id' => $orderId, 'userId' => $this->getUser()->getId()));
         if ($order == null)
             return $this->redirectToRoute('homepage');
 
-        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $this->getDoctrine()->getManager());
+        $cartProdArr = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $this->entityManager);
         $prods = [];
 
         foreach ($cartProdArr as $product) {

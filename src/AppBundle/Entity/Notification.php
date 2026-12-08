@@ -2,51 +2,28 @@
 
 namespace AppBundle\Entity;
 
+use AppBundle\Repository\NotificationRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * Notification
- *
- * @ORM\Table(name="notifications")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\NotificationRepository")
- */
+#[ORM\Table(name: 'notifications')]
+#[ORM\Entity(repositoryClass: NotificationRepository::class)]
 class Notification
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="target_id", type="integer")
-     */
+    #[ORM\Column(name: 'target_id', type: 'integer')]
     private $targetId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="notification_type", type="string", length=45)
-     */
+    #[ORM\Column(name: 'notification_type', type: 'string', length: 45)]
     private $notificationType;
 
-    /**
-     * @var \DateTime
-     *
-     * @ORM\Column(name="date", type="datetime")
-     */
+    #[ORM\Column(name: 'date', type: 'datetime')]
     private $date;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="content", type="text")
-     */
+    #[ORM\Column(name: 'content', type: 'text')]
     private $content;
 
 

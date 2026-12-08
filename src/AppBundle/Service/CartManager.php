@@ -14,8 +14,8 @@ use AppBundle\Constant\PathConstants;
 use AppBundle\Entity\CartProduct;
 use AppBundle\Entity\Product;
 use AppBundle\Entity\User;
-use Doctrine\Common\Persistence\ObjectManager;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ObjectManager;
 
 
 class CartManager
@@ -54,7 +54,10 @@ class CartManager
     public function getDefaultCartCookie(): array
     {
         if (isset($_COOKIE[ConstantValues::$CART_COOKIE_NAME])) {
-            return json_decode($_COOKIE[ConstantValues::$CART_COOKIE_NAME], true);
+            $decoded = json_decode($_COOKIE[ConstantValues::$CART_COOKIE_NAME], true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
         }
         return array();
     }
@@ -74,7 +77,7 @@ class CartManager
      */
     public function unsetDefaultCartCookie() : void
     {
-        setcookie(ConstantValues::$CART_COOKIE_NAME, null, time() - ConstantValues::$COOKIE_LEASE_TIME, PathConstants::$COOKIE_DEFAULT_PATH);
+        setcookie(ConstantValues::$CART_COOKIE_NAME, '', time() - ConstantValues::$COOKIE_LEASE_TIME, PathConstants::$COOKIE_DEFAULT_PATH);
     }
 
     /**
@@ -86,6 +89,9 @@ class CartManager
     {
         //prodId   quantity
         $res = array();
+        if (!is_iterable($prods)) {
+            return $res;
+        }
         foreach ($prods as $id => $quantity) {
             $product = $entityManager->getRepository(Product::class)->find($id);
             if ($product == null)
@@ -114,15 +120,18 @@ class CartManager
      */
     public function mergeCartWithDb(User $user, ObjectManager $entityManager)
     {
+        $cart = $user->getCart();
+        if ($cart === null) {
+            return;
+        }
         $arr = $this->getDefaultCartCookie();
-        $dbArr = $user->getCart()->getDecodedProducts();
+        $dbArr = $cart->getDecodedProducts();
 
         $arr = $this->mergeCarts($dbArr, $arr);
         $dbArr = $this->mergeCarts($arr, $dbArr);
 
-        $cart = $user->getCart();
         $cart->setRawProducts(json_encode($dbArr));
-        $entityManager->merge($cart);
+        $entityManager->persist($cart);
         $entityManager->flush();
 
         $this->updateCookie($arr);
@@ -135,8 +144,11 @@ class CartManager
     public function mergeFromCookieToDb(User $user, $cartArr)
     {
         $cart = $user->getCart();
-        $cart->setRawProducts(json_encode($cartArr, true));
-        $this->entityManager->merge($cart);
+        if ($cart === null) {
+            return;
+        }
+        $cart->setRawProducts(json_encode($cartArr));
+        $this->entityManager->persist($cart);
         $this->entityManager->flush();
     }
 

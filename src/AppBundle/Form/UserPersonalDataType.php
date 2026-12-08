@@ -11,21 +11,19 @@ class UserPersonalDataType extends AbstractType
     /**
      * {@inheritdoc}
      */
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
             ->add('firstName')
             ->add('lastName')
             ->add('phoneNumber');
     }
-    /**
-     * {@inheritdoc}
-     */
-    public function configureOptions(OptionsResolver $resolver)
+
+    public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(array(
-            'data_class' => 'AppBundle\Entity\UserPersonalData'
-        ));
+        $resolver->setDefaults([
+            'data_class' => 'AppBundle\Entity\UserPersonalData',
+        ]);
     }
 
 }

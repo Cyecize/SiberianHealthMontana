@@ -3,58 +3,31 @@
 namespace AppBundle\Entity;
 
 use AppBundle\Constant\PathConstants;
+use AppBundle\Repository\HomeFlexBannerRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * HomeFlexBanner
- *
- * @ORM\Table(name="home_flex_banners")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\HomeFlexBannerRepository")
- */
+#[ORM\Table(name: 'home_flex_banners')]
+#[ORM\Entity(repositoryClass: HomeFlexBannerRepository::class)]
 class HomeFlexBanner
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="img_name", type="string", length=255)
-     */
+    #[ORM\Column(name: 'img_name', type: 'string', length: 255)]
     private $imgName;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="header_one", type="string", length=255, nullable=true)
-     */
+    #[ORM\Column(name: 'header_one', type: 'string', length: 255, nullable: true)]
     private $headerOne;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="header_two", type="string", length=255, nullable=true)
-     */
+    #[ORM\Column(name: 'header_two', type: 'string', length: 255, nullable: true)]
     private $headerTwo;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="header_three", type="string", length=255, nullable=true)
-     */
+    #[ORM\Column(name: 'header_three', type: 'string', length: 255, nullable: true)]
     private $headerThree;
 
-    /**
-     * @var bool
-     *
-     * @ORM\Column(name="hidden", type="boolean")
-     */
+    #[ORM\Column(name: 'hidden', type: 'boolean')]
     private $hidden;
 
 

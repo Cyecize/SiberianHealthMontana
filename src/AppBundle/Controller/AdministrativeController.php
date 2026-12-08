@@ -29,20 +29,18 @@ use AppBundle\Util\CharacterTranslator;
 use AppBundle\Util\DirectoryCreator;
 use AppBundle\Util\ImageCompressorManager;
 use AppBundle\Util\ImgCompressor;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Route;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
-use Symfony\Bundle\FrameworkBundle\Controller\Controller;
-use function Symfony\Component\DependencyInjection\Tests\Fixtures\factoryFunction;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Yaml\Yaml;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-
-class AdministrativeController extends Controller
+class AdministrativeController extends AbstractController
 {
-    /**
-     * @param User $user
-     * @return bool
-     */
+    public function __construct(private EntityManagerInterface $entityManager)
+    {
+    }
+
     private function isUserPrivileged(User $user)
     {
         if ($user->getAuthorityLevel() <= Config::$ADMIN_USER_LEVEL)
@@ -50,17 +48,12 @@ class AdministrativeController extends Controller
         return false;
     }
 
-    /**
-     * @Route("/admin", name="admin_panel")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin', name: 'admin_panel')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function adminPanelAction(Request $request)
     {
         if (!$this->isUserPrivileged($this->getUser()))
             return $this->redirectToRoute('homepage');
-
 
         return $this->render('administrative/admin-panel.html.twig',
             [
@@ -69,16 +62,14 @@ class AdministrativeController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/admin/newCategory", name="create_new_category")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     */
+    #[Route('/admin/newCategory', name: 'create_new_category')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function newCategoryAction(CharacterTranslator $translator, Request $request, DirectoryCreator $directoryCreator)
     {
         if (!$this->isUserPrivileged($this->getUser()))
             return $this->redirectToRoute('homepage');
         $error = null;
-        $allCategories = $this->getDoctrine()->getRepository(ProductCategory::class)->findBy(array(), array('parentId' => "ASC"));
+        $allCategories = $this->entityManager->getRepository(ProductCategory::class)->findBy(array(), array('parentId' => "ASC"));
 
         $category = new ProductCategory();
         $form = $this->createForm(ProductCategoryType::class, $category);
@@ -87,21 +78,20 @@ class AdministrativeController extends Controller
         if ($form->isSubmitted()) {
             $parentCat = null;
             if ($category->getParentId() != 0) {
-                $parentCat = $this->getDoctrine()->getRepository(ProductCategory::class)
+                $parentCat = $this->entityManager->getRepository(ProductCategory::class)
                     ->findOneBy(array('id' => $category->getParentId()));
                 if ($parentCat == null) {
                     $error = "Невалидна бащина категория!";
-                    goto  escape;
+                    goto escape;
                 }
-
             }
 
             if ($category->getCategoryName() == "" || $category->getCategoryName() == null) {
                 $error = "Невалидно име!";
-                goto  escape;
+                goto escape;
             }
             $category->setLatinName($translator->convertFromCyrilicToLatin($category->getCategoryName()));
-            $entityManager = $this->getDoctrine()->getManager();
+            $entityManager = $this->entityManager;
             $cat = new ProductCategoryForCreation();
 
             $cat->setCategoryName($category->getCategoryName());
@@ -128,42 +118,38 @@ class AdministrativeController extends Controller
     }
 
 
-    /**
-     * @Route("/admin/renameCategory", name="rename_category")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     */
+    #[Route('/admin/renameCategory', name: 'rename_category')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function renameCategoryAction(Request $request)
     {
         if (!$this->isUserPrivileged($this->getUser()))
             return $this->redirectToRoute('homepage');
 
         $error = null;
-        $allCategories = $this->getDoctrine()->getRepository(ProductCategory::class)->findBy(array(), array('parentId' => "ASC"));
+        $allCategories = $this->entityManager->getRepository(ProductCategory::class)->findBy(array(), array('parentId' => "ASC"));
 
         $currentCat = new ProductCategory();
         $form = $this->createForm(ProductCategoryType::class, $currentCat);
         $form->handleRequest($request);
 
-
         //PARENT IS IS THE ACTUAL ID
         if ($form->isSubmitted()) {
-            $actualCat = $this->getDoctrine()->getRepository(ProductCategory::class)
+            $actualCat = $this->entityManager->getRepository(ProductCategory::class)
                 ->findOneBy(array('id' => $currentCat->getParentId()));
             if ($actualCat == null) {
                 $error = "Невалидна категория!";
-                goto  escape;
+                goto escape;
             }
-
 
             if ($currentCat->getCategoryName() == "" || $currentCat->getCategoryName() == null) {
                 $error = "Невалидно име!";
-                goto  escape;
+                goto escape;
             }
 
             $actualCat->setCategoryName($currentCat->getCategoryName());
 
-            $entityManager = $this->getDoctrine()->getManager();
-            $entityManager->merge($actualCat);
+            $entityManager = $this->entityManager;
+            $entityManager->persist($actualCat);
             $entityManager->flush();
 
             return $this->redirectToRoute('homepage', ['error' => "Успещно променихте името на " . $actualCat->getCategoryName()]);
@@ -179,59 +165,38 @@ class AdministrativeController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/admin/focused-link/{id}", name="get_focused_social_link", defaults={"id"=null})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param $id
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/focused-link/{id}', name: 'get_focused_social_link', defaults: ['id' => null])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function editSocialLinkAction(Request $request, $id)
     {
         if (!$this->isUserPrivileged($this->getUser()))
             return $this->redirectToRoute('homepage');
         if ($id == null)
             return $this->redirectToRoute('admin_panel');
-        $link = $this->getDoctrine()->getRepository(SocialLink::class)->find($id);
+        $link = $this->entityManager->getRepository(SocialLink::class)->find($id);
 
-        $editLink = new SocialLink();
-        // $form = $this->createForm()
         return $this->render('queries/get-social-link-to-edit.html.twig',
             [
                 "link" => $link
             ]);
     }
 
-    /**
-     * @Route("/admin/edit-social-links", name="edit_social_links", defaults={"id"=null})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/edit-social-links', name: 'edit_social_links')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function editSocialLinksAction(Request $request)
     {
-        return $this->render('administrative/edit-social-links.html.twig',
-            [
-
-            ]);
+        return $this->render('administrative/edit-social-links.html.twig', []);
     }
 
-
-    /**
-     *
-     * @Route("/admin/addNewProduct", name="add_new_product")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param TwigInformer $basicInformator
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/addNewProduct', name: 'add_new_product')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function addNewProductAction(Request $request, TwigInformer $basicInformator)
     {
         if (!$this->isUserPrivileged($this->getUser()))
             return $this->redirectToRoute('homepage');
 
         $error = null;
-        $allCategories = $this->getDoctrine()->getRepository(ProductCategory::class)->findAll();
+        $allCategories = $this->entityManager->getRepository(ProductCategory::class)->findAll();
         $product = new Product();
         $product->setCategoryId(-10);
 
@@ -252,7 +217,7 @@ class AdministrativeController extends Controller
                 goto escape;
             }
 
-            $prodRepo = $this->getDoctrine()->getRepository(Product::class);
+            $prodRepo = $this->entityManager->getRepository(Product::class);
             $sibirCode = $product->getSibirCode();
             $existingProd = $prodRepo->findOneBy(array('sibirCode' => $sibirCode));
             if ($existingProd != null) {
@@ -283,10 +248,9 @@ class AdministrativeController extends Controller
             $compressedImgName = ImageCompressorManager::compress($compressor, $tempDestination);
             //end compressing
 
-
             $product->setImgPath(md5($compressedImgName) . ".jpg");
 
-            $entityManager = $this->getDoctrine()->getManager();
+            $entityManager = $this->entityManager;
             $entityManager->persist($product);
             $entityManager->flush();
 
@@ -319,26 +283,21 @@ class AdministrativeController extends Controller
 
     }
 
-    /**
-     * @Route("/admin/product/edit", name="edit_product")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/product/edit', name: 'edit_product')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function editProductAction(Request $request)
     {
         if (!$this->isUserPrivileged($this->getUser()))
             return $this->redirectToRoute('homepage');
-        $allCategories = $this->getDoctrine()->getRepository(ProductCategory::class)->findAll();
+        $allCategories = $this->entityManager->getRepository(ProductCategory::class)->findAll();
         $error = null;
-
 
         $product = new Product();
         $productId = $request->get('productId');
         $form = $this->createForm(ProductType::class, $product);
         $form->handleRequest($request);
         if ($form->isSubmitted()) {
-            $productToEdit = $this->getDoctrine()->getRepository(Product::class)->findOneBy(array('id' => $productId));
+            $productToEdit = $this->entityManager->getRepository(Product::class)->findOneBy(array('id' => $productId));
             if ($productToEdit == null) {
                 $error = "Несъществуващ продукт!";
                 goto escape;
@@ -353,18 +312,17 @@ class AdministrativeController extends Controller
             $productToEdit->setSoldCount($product->getSoldCount());
             $productToEdit->setHidden($product->getHidden());
 
-            $entityManager = $this->getDoctrine()->getManager();
-            $entityManager->merge($productToEdit);
+            $entityManager = $this->entityManager;
+            $entityManager->persist($productToEdit);
             $entityManager->flush();
 
-
             //start image processing
-            $imageName = $_FILES['image']['name']['img_file'];
-            $tmpImgName = $_FILES['image']['tmp_name']['img_file'];
-            if($imageName != null) /* image is posted */ {
-                if(!ImageCompressorManager::isValidImage('img_file')){
+            $imageName = $_FILES['image']['name']['img_file'] ?? null;
+            $tmpImgName = $_FILES['image']['tmp_name']['img_file'] ?? null;
+            if ($imageName != null) /* image is posted */ {
+                if (!ImageCompressorManager::isValidImage('img_file')) {
                     $error = "Имаше проблем с качването на снимката";
-                    goto  escape;
+                    goto escape;
                 }
 
                 $imageSize = $_FILES['image']['size']['img_file'];
@@ -389,13 +347,12 @@ class AdministrativeController extends Controller
                 $oldImageName = $productToEdit->getImgPath();
                 $productToEdit->setImgPath(md5($compressedImgName) . ".jpg");
 
-                $entityManager->merge($productToEdit);
+                $entityManager->persist($productToEdit);
                 $entityManager->flush();
 
                 try {
                     unlink(PathConstants::$CATEGORIES_PATH . $productToEdit->getFatherCategory()->getLatinName() . DIRECTORY_SEPARATOR . $productToEdit->getId() . DIRECTORY_SEPARATOR . $oldImageName);
-                }
-                catch (\Exception $e){
+                } catch (\Exception $e) {
                 }
             }
 
@@ -410,16 +367,12 @@ class AdministrativeController extends Controller
                 'categories' => $allCategories,
                 'form' => $form->createView(),
                 'product' => $product,
-                'productId'=>$productId
+                'productId' => $productId
             ]);
     }
 
-    /**
-     * @Route("/admin/category/relation/remove", name="remote_relation")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/category/relation/remove', name: 'remote_relation')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function removeRelationAction(Request $request)
     {
         if (!$this->isUserPrivileged($this->getUser()))
@@ -428,27 +381,22 @@ class AdministrativeController extends Controller
         $catId = $request->get('catId');
         $prodId = $request->get('prodId');
 
-        $category = $this->getDoctrine()->getRepository(ProductCategory::class)->findOneBy(array('id' => $catId));
-        $product = $this->getDoctrine()->getRepository(Product::class)->findOneBy(array('id' => $prodId));
+        $category = $this->entityManager->getRepository(ProductCategory::class)->findOneBy(array('id' => $catId));
+        $product = $this->entityManager->getRepository(Product::class)->findOneBy(array('id' => $prodId));
 
         if ($category != null && $product != null) {
-            $em = $this->getDoctrine()->getManager(); // ...or getEntityManager() prior to Symfony 2.1
-            $connection = $em->getConnection();
-            $statement = $connection->prepare("DELETE FROM product_category_product WHERE product_category_id = $catId AND product_id = $prodId");
-            $statement->execute();
+            $connection = $this->entityManager->getConnection();
+            $connection->executeStatement(
+                'DELETE FROM product_category_product WHERE product_category_id = ? AND product_id = ?',
+                [(int) $catId, (int) $prodId]
+            );
         }
 
         return $this->render('queries/generic-query-aftermath-message.twig', ['error' => ""]);
     }
 
-
-    /**
-     *
-     * @Route("/admin/searchProdBySibirCode/{code}", name="search_prod_by_sibir_code", defaults={"code"=null})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/searchProdBySibirCode/{code}', name: 'search_prod_by_sibir_code', defaults: ['code' => null])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function searchProdBySibirCodeAction(Request $request, $code)
     {
         if (!$this->isUserPrivileged($this->getUser()))
@@ -458,7 +406,7 @@ class AdministrativeController extends Controller
         if ($code == null) {
             $error['status'] = 404;
         }
-        $prod = $this->getDoctrine()->getRepository(Product::class)->findOneBy(array('sibirCode' => $code));
+        $prod = $this->entityManager->getRepository(Product::class)->findOneBy(array('sibirCode' => $code));
         if ($prod == null) {
             $error['status'] = 404;
         } else {
@@ -474,12 +422,8 @@ class AdministrativeController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/admin/searchById/", name="search_prod_by_id", methods={"POST"})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/searchById/', name: 'search_prod_by_id', methods: ['POST'])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function searchProdByIdAction(Request $request)
     {
         if (!$this->isUserPrivileged($this->getUser()))
@@ -501,7 +445,7 @@ class AdministrativeController extends Controller
         if ($prodId == null) {
             $error['status'] = 404;
         }
-        $prod = $this->getDoctrine()->getRepository(Product::class)->findOneBy(array('id' => $prodId));
+        $prod = $this->entityManager->getRepository(Product::class)->findOneBy(array('id' => $prodId));
         if ($prod == null) {
             $error['status'] = 404;
         } else {
@@ -529,12 +473,8 @@ class AdministrativeController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/admin/requestProductCatRelation", name="relate_product_cat", methods={"POST"})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse
-     */
+    #[Route('/admin/requestProductCatRelation', name: 'relate_product_cat', methods: ['POST'])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function relateProdCatAction(Request $request)
     {
         if (!$this->isUserPrivileged($this->getUser()))
@@ -553,13 +493,8 @@ class AdministrativeController extends Controller
         return $this->redirectToRoute('admin_panel');
     }
 
-
-    /**
-     * @Route("/admin/users", name="manage_users")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/users', name: 'manage_users')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function manageUsersAction(Request $request)
     {
         $error = $request->get('error');
@@ -568,21 +503,14 @@ class AdministrativeController extends Controller
         if ($user->getAuthorityLevel() > Config::$ADMINISTRATOR_LEVEL)
             return $this->redirectToRoute('admin_panel', ['error' => "Нямате права"]);
 
-
-        escape:
-
         return $this->render('administrative/manage-users.html.twig', [
             'error' => $error,
             'success' => $success,
         ]);
     }
 
-    /**
-     * @Route("/admin/users/findByParam", name="find_user_by_username_id_email")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/admin/users/findByParam', name: 'find_user_by_username_id_email')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function searchUserByNameOrId(Request $request)
     {
         $param = $request->get('searchParam');
@@ -594,7 +522,7 @@ class AdministrativeController extends Controller
             goto escape;
         }
 
-        $repo = $this->getDoctrine()->getRepository(User::class);
+        $repo = $this->entityManager->getRepository(User::class);
         $user = $repo->findOneBy(array('id' => $param));
         if ($user == null)
             $user = $repo->findOneBy(array('username' => $param));
@@ -612,7 +540,6 @@ class AdministrativeController extends Controller
         $error['username'] = $user->getUsername();
         $error['userId'] = $user->getId();
 
-
         escape:
 
         return $this->render('queries/generic-query-aftermath-message.twig',
@@ -621,14 +548,10 @@ class AdministrativeController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/admin/users/destroy", name="admin_destroy_user")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
-    public function destroyUserAction(Request $request){
+    #[Route('/admin/users/destroy', name: 'admin_destroy_user')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function destroyUserAction(Request $request)
+    {
         $userId = $request->get('userId');
 
         $error = ['status' => 0, 'message' => null];
@@ -638,23 +561,25 @@ class AdministrativeController extends Controller
             goto escape;
         }
 
-        $user = $this->getDoctrine()->getRepository(User::class)->findOneBy(array('id'=>$userId));
-        if($user == null){
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(array('id' => $userId));
+        if ($user == null) {
             $error['status'] = 404;
             $error['message'] = "Not found (user) with id $userId";
             goto escape;
         }
 
-        if($user->getAuthorityLevel() == Config::$ADMINISTRATOR_LEVEL){
+        if ($user->getAuthorityLevel() == Config::$ADMINISTRATOR_LEVEL) {
             $error['status'] = 401;
             $error['message'] = "Cannot Remove Administrator";
             goto escape;
         }
 
-        $addresses = $this->getDoctrine()->getRepository(UserAddress::class)->findBy(array('userId' => $user->getId()));
+        $addresses = $this->entityManager->getRepository(UserAddress::class)->findBy(array('userId' => $user->getId()));
 
-        $entityManager = $this->getDoctrine()->getManager();
-        $entityManager->remove($user->getCart());
+        $entityManager = $this->entityManager;
+        if ($user->getCart() !== null) {
+            $entityManager->remove($user->getCart());
+        }
         $entityManager->remove($user);
         foreach ($addresses as $address)
             $entityManager->remove($address);
@@ -667,79 +592,67 @@ class AdministrativeController extends Controller
 
         return $this->render('queries/generic-query-aftermath-message.twig',
             [
-               'error'=>json_encode($error),
+                'error' => json_encode($error),
             ]);
     }
 
-    /**
-     * @Route("/admin/users/all", name="admin_get_all_users")
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
-    public function getAllUsers(){
+    #[Route('/admin/users/all', name: 'admin_get_all_users')]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function getAllUsers()
+    {
         $res = [];
 
-        if($this->getUser()->getAuthorityLevel() > Config::$ADMINISTRATOR_LEVEL){
-            goto  escape;
+        if ($this->getUser()->getAuthorityLevel() > Config::$ADMINISTRATOR_LEVEL) {
+            goto escape;
         }
 
-        $users = $this->getDoctrine()->getRepository(User::class)->findAll();
+        $users = $this->entityManager->getRepository(User::class)->findAll();
         foreach ($users as $user)
-            $res[] = ['userId'=>$user->getId(), 'username'=>$user->getUsername(), 'level'=>$user->getAuthorityLevel()];
+            $res[] = ['userId' => $user->getId(), 'username' => $user->getUsername(), 'level' => $user->getAuthorityLevel()];
 
         escape:
 
         return $this->render('queries/generic-query-aftermath-message.twig',
             [
-               'error'=>json_encode($res),
+                'error' => json_encode($res),
             ]);
     }
 
-    /**
-     * @Route("/admin/parameters/edit", name="parameters_edit", methods={"GET"})
-     * @Security("is_granted('IS_AUTHENTICATED_FULLY')")
-     * @param Request $request
-     * @param YamlParametersManager $parametersManager
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
-    public function swiftMailerEditAction(Request $request, YamlParametersManager $parametersManager){
-        $user =  $this->castUser($this->getUser());
+    #[Route('/admin/parameters/edit', name: 'parameters_edit', methods: ['GET'])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function swiftMailerEditAction(Request $request, YamlParametersManager $parametersManager)
+    {
+        $user = $this->castUser($this->getUser());
 
-        if($user->getAuthorityLevel() > Config::$ADMINISTRATOR_LEVEL)
-            return $this->redirectToRoute("admin_panel", ['error'=> "You do not have the rights"]);
+        if ($user->getAuthorityLevel() > Config::$ADMINISTRATOR_LEVEL)
+            return $this->redirectToRoute("admin_panel", ['error' => "You do not have the rights"]);
 
         $file = $parametersManager->getYamlParameters();
         return $this->render("administrative/parameters-edit.html.twig",
             [
-                'error'=>null,
-                'fullPath'=>$file
+                'error' => null,
+                'fullPath' => $file
             ]);
     }
 
-    /**
-     * @Route("/admin/parameters/edit", name="parameters_edit_post", methods={"POST"})
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse
-     */
-    public function parametersEditPostAction(Request $request, YamlParametersManager $parametersManager){
-        $user =  $this->castUser($this->getUser());
-        if($user->getAuthorityLevel() > Config::$ADMINISTRATOR_LEVEL)
-            return $this->redirectToRoute("admin_panel", ['error'=> "You do not have the rights"]);
+    #[Route('/admin/parameters/edit', name: 'parameters_edit_post', methods: ['POST'])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function parametersEditPostAction(Request $request, YamlParametersManager $parametersManager)
+    {
+        $user = $this->castUser($this->getUser());
+        if ($user->getAuthorityLevel() > Config::$ADMINISTRATOR_LEVEL)
+            return $this->redirectToRoute("admin_panel", ['error' => "You do not have the rights"]);
         $parametersManager->saveYamlParameters($request->request->all());
         return $this->redirectToRoute("admin_panel");
     }
 
-
-    /**
-     * @param int $prodId
-     * @param int $catId
-     * @return void
-     */
     private function insertProductCategoryRelation(int $prodId, int $catId): void
     {
-        $connection = $this->getDoctrine()->getConnection();
-        $statement = $connection->prepare("INSERT INTO product_category_product VALUES ($catId, $prodId)");
-        $statement->execute();
+        $connection = $this->entityManager->getConnection();
+        $connection->executeStatement(
+            'INSERT INTO product_category_product VALUES (?, ?)',
+            [$catId, $prodId]
+        );
     }
 
     /**

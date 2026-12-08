@@ -2,78 +2,41 @@
 
 namespace AppBundle\Entity;
 
+use AppBundle\Repository\ProductCategoryRepository;
 use AppBundle\Util\CharacterTranslator;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping as ORM;
-use Doctrine\ORM\Mapping\JoinColumn;
-use Doctrine\ORM\Mapping\OneToOne;
 
-/**
- * ProductCategory
- *
- * @ORM\Table(name="product_categories")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\ProductCategoryRepository")
- */
+#[ORM\Table(name: 'product_categories')]
+#[ORM\Entity(repositoryClass: ProductCategoryRepository::class)]
 class ProductCategory
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="parent_id", type="integer", nullable=true )
-     */
+    #[ORM\Column(name: 'parent_id', type: 'integer', nullable: true, insertable: false, updatable: false)]
     public $parentId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="category_name", type="string", length=50)
-     */
+    #[ORM\Column(name: 'category_name', type: 'string', length: 50)]
     private $categoryName;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="latin_name", type="string", length=70)
-     */
+    #[ORM\Column(name: 'latin_name', type: 'string', length: 70)]
     private $latinName;
 
-    /**
-     * @ORM\ManyToMany(targetEntity="AppBundle\Entity\Product")
-     * @var Product[]
-     */
+    #[ORM\ManyToMany(targetEntity: Product::class, inversedBy: 'categories')]
+    #[ORM\JoinTable(name: 'product_category_product')]
     private $products;
 
-
-    /**
-     * @var ArrayCollection
-     * @ORM\OneToMany(targetEntity="AppBundle\Entity\Product", mappedBy="fatherCategory")
-     */
+    #[ORM\OneToMany(targetEntity: Product::class, mappedBy: 'fatherCategory')]
     private $productsMappedByProduct;
 
-
-    /**
-     * @var ProductCategory
-     * @ORM\ManyToOne(targetEntity="AppBundle\Entity\ProductCategory", inversedBy="subCategories")
-     * @JoinColumn(name="parent_id", referencedColumnName="id")
-     */
-
+    #[ORM\ManyToOne(targetEntity: ProductCategory::class, inversedBy: 'subCategories')]
+    #[ORM\JoinColumn(name: 'parent_id', referencedColumnName: 'id')]
     private $parentCategory;
 
-    /**
-     * @var ArrayCollection
-     * @ORM\OneToMany(targetEntity="AppBundle\Entity\ProductCategory", mappedBy="parentCategory", fetch="EAGER")
-     * @JoinColumn(name="id", referencedColumnName="parent_id")
-     */
-
+    #[ORM\OneToMany(targetEntity: ProductCategory::class, mappedBy: 'parentCategory', fetch: 'EAGER')]
     private $subCategories;
 
 

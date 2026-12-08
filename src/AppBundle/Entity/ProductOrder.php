@@ -2,108 +2,52 @@
 
 namespace AppBundle\Entity;
 
+use AppBundle\Repository\ProductOrderRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * ProductOrder
- *
- * @ORM\Table(name="product_orders")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\ProductOrderRepository")
- */
+#[ORM\Table(name: 'product_orders')]
+#[ORM\Entity(repositoryClass: ProductOrderRepository::class)]
 class ProductOrder
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="user_id", type="integer", nullable=true)
-     */
+    #[ORM\Column(name: 'user_id', type: 'integer', nullable: true)]
     private $userId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="shopping_cart", type="string", length=255)
-     */
+    #[ORM\Column(name: 'shopping_cart', type: 'string', length: 255)]
     private $shoppingCart;
 
-    /**
-     * @var float
-     *
-     * @ORM\Column(name="total_price", type="float")
-     */
+    #[ORM\Column(name: 'total_price', type: 'float')]
     private $totalPrice;
 
-    /**
-     * @var bool
-     *
-     * @ORM\Column(name="accepted", type="boolean")
-     */
+    #[ORM\Column(name: 'accepted', type: 'boolean')]
     private $accepted;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="full_name", type="string", length=100)
-     */
+    #[ORM\Column(name: 'full_name', type: 'string', length: 100)]
     private $fullName;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="email", type="string", length=45)
-     */
+    #[ORM\Column(name: 'email', type: 'string', length: 45)]
     private $email;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="phone_number", type="string", length=15)
-     */
+    #[ORM\Column(name: 'phone_number', type: 'string', length: 15)]
     private $phoneNumber;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="address", type="string", length=255)
-     */
+    #[ORM\Column(name: 'address', type: 'string', length: 255)]
     private $address;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="residential", type="string", length=45)
-     */
+    #[ORM\Column(name: 'residential', type: 'string', length: 45)]
     private $residential;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="post_code", type="string", length=20)
-     */
+    #[ORM\Column(name: 'post_code', type: 'string', length: 20)]
     private $postCode;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="township", type="string", length=45)
-     */
+    #[ORM\Column(name: 'township', type: 'string', length: 45)]
     private $township;
 
-
-    /**
-     * @var \DateTime
-     *
-     * @ORM\Column(name="date", type="datetime")
-     */
+    #[ORM\Column(name: 'date', type: 'datetime')]
     private $date;
 
     public function __construct()

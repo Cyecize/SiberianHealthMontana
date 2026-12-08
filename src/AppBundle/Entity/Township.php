@@ -2,37 +2,23 @@
 
 namespace AppBundle\Entity;
 
+use AppBundle\Repository\TownshipRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * Township
- *
- * @ORM\Table(name="townships")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\TownshipRepository")
- */
+#[ORM\Table(name: 'townships')]
+#[ORM\Entity(repositoryClass: TownshipRepository::class)]
 class Township
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="town_name", type="string", length=45, unique=true)
-     */
+    #[ORM\Column(name: 'town_name', type: 'string', length: 45, unique: true)]
     private $townName;
 
-    /**
-     * @var ArrayCollection
-     * @ORM\OneToMany(targetEntity="AppBundle\Entity\UserAddress", mappedBy="townShip")
-     */
+    #[ORM\OneToMany(targetEntity: UserAddress::class, mappedBy: 'townShip')]
     private $addresses;
 
 

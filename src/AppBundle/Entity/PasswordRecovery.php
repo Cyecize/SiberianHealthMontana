@@ -2,51 +2,28 @@
 
 namespace AppBundle\Entity;
 
+use AppBundle\Repository\PasswordRecoveryRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * PasswordRecovery
- *
- * @ORM\Table(name="password_recoveries")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\PasswordRecoveryRepository")
- */
+#[ORM\Table(name: 'password_recoveries')]
+#[ORM\Entity(repositoryClass: PasswordRecoveryRepository::class)]
 class PasswordRecovery
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="user_id", type="integer")
-     */
+    #[ORM\Column(name: 'user_id', type: 'integer')]
     private $userId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="code", type="string", length=255)
-     */
+    #[ORM\Column(name: 'code', type: 'string', length: 255)]
     private $code;
 
-    /**
-     * @var bool
-     *
-     * @ORM\Column(name="is_used", type="boolean")
-     */
+    #[ORM\Column(name: 'is_used', type: 'boolean')]
     private $isUsed;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="time", type="bigint")
-     */
+    #[ORM\Column(name: 'time', type: 'bigint')]
     private $time;
 
     public function  __construct()

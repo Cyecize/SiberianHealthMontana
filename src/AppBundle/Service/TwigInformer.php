@@ -17,11 +17,7 @@ use AppBundle\Entity\SocialLink;
 use AppBundle\Entity\Township;
 use AppBundle\Entity\User;
 use AppBundle\Util\CharacterTranslator;
-use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\EntityRepository;
-use Symfony\Bundle\FrameworkBundle\Command\ContainerAwareCommand;
-use Symfony\Bundle\FrameworkBundle\Controller\Controller;
 
 
 class TwigInformer

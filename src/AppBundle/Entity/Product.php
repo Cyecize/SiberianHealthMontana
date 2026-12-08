@@ -3,102 +3,51 @@
 namespace AppBundle\Entity;
 
 use AppBundle\Constant\PathConstants;
+use AppBundle\Repository\ProductRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * Product
- *
- * @ORM\Table(name="products")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\ProductRepository") @ORM\HasLifecycleCallbacks()
- */
+#[ORM\Table(name: 'products')]
+#[ORM\Entity(repositoryClass: ProductRepository::class)]
+#[ORM\HasLifecycleCallbacks]
 class Product
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="category_id", type="integer")
-     */
+    #[ORM\Column(name: 'category_id', type: 'integer', insertable: false, updatable: false)]
     private $categoryId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="title", type="string", length=100)
-     */
+    #[ORM\Column(name: 'title', type: 'string', length: 100)]
     private $title;
 
-
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="sibir_code", type="string", length=50)
-     */
+    #[ORM\Column(name: 'sibir_code', type: 'string', length: 50)]
     private $sibirCode;
 
-    /**
-     * @var float
-     *
-     * @ORM\Column(name="price", type="float")
-     */
+    #[ORM\Column(name: 'price', type: 'float')]
     private $price;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="description", type="text")
-     */
+    #[ORM\Column(name: 'description', type: 'text')]
     private $description;
 
-
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="img_path", type="string", length=255)
-     */
+    #[ORM\Column(name: 'img_path', type: 'string', length: 255)]
     private $imgPath;
 
-    /**
-     * @var bool
-     *
-     * @ORM\Column(name="hidden", type="boolean")
-     */
+    #[ORM\Column(name: 'hidden', type: 'boolean')]
     private $hidden;
 
-
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="quantity", type="integer")
-     */
+    #[ORM\Column(name: 'quantity', type: 'integer')]
     private $quantity;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="sold_count", type="integer")
-     */
+    #[ORM\Column(name: 'sold_count', type: 'integer')]
     private $soldCount;
 
-    /**
-     * @var string
-     * @ORM\Column(name="manufacturer", type="string", nullable=true, length=45)
-     */
+    #[ORM\Column(name: 'manufacturer', type: 'string', length: 45, nullable: true)]
     private $manufacturer;
 
-    /**
-     * @var ArrayCollection()
-     * @ORM\ManyToMany(targetEntity="AppBundle\Entity\ProductCategory", mappedBy="products", fetch="EAGER")
-     */
+    #[ORM\ManyToMany(targetEntity: ProductCategory::class, mappedBy: 'products', fetch: 'EAGER')]
     private $categories;
 
     /**
@@ -107,11 +56,8 @@ class Product
      */
     private $currentCategory;
 
-    /**
-     * @var ProductCategory
-     * @ORM\ManyToOne(targetEntity="AppBundle\Entity\ProductCategory", inversedBy="products" , fetch="EAGER")
-     * @ORM\JoinColumn(name="category_id", referencedColumnName="id")
-     */
+    #[ORM\ManyToOne(targetEntity: ProductCategory::class, inversedBy: 'productsMappedByProduct', fetch: 'EAGER')]
+    #[ORM\JoinColumn(name: 'category_id', referencedColumnName: 'id')]
     private $fatherCategory;
 
 

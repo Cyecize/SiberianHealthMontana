@@ -11,7 +11,7 @@ class UserAddressType extends AbstractType
     /**
      * {@inheritdoc}
      */
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
             ->add('fullName')
@@ -20,14 +20,13 @@ class UserAddressType extends AbstractType
             ->add('residential')
             ->add('postCode')
             ->add('townshipId');
-    }/**
-     * {@inheritdoc}
-     */
-    public function configureOptions(OptionsResolver $resolver)
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(array(
-            'data_class' => 'AppBundle\Entity\UserAddress'
-        ));
+        $resolver->setDefaults([
+            'data_class' => 'AppBundle\Entity\UserAddress',
+        ]);
     }
 
 

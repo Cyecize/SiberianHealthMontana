@@ -7,21 +7,23 @@
  */
 
 namespace AppBundle\EventListener;
+
 use AppBundle\Entity\Notification;
 use AppBundle\Entity\Product;
 use AppBundle\Service\DoctrineNotificationManager;
-use Doctrine\Common\Persistence\Event\LifecycleEventArgs;
+use Doctrine\ORM\Event\PostUpdateEventArgs;
 
-
- class OnProductChangeListener
+class OnProductChangeListener
 {
-     public function postUpdate(LifecycleEventArgs $args)
+    public function postUpdate(PostUpdateEventArgs $args): void
     {
         $em = $args->getObjectManager();
-        if(!$args->getObject() instanceof Product)
+        $object = $args->getObject();
+        if (!$object instanceof Product) {
             return;
-        $product = $this->castProduct($args->getObject());
-        if($product->getQuantity() <= 0){
+        }
+        $product = $this->castProduct($object);
+        if ($product->getQuantity() <= 0) {
             $notification = new Notification();
             $notification->setNotificationType("Известие");
             $notification->setContent("Продукт с id: " . $product->getId() . " е изчерпан.");
@@ -33,11 +35,8 @@ use Doctrine\Common\Persistence\Event\LifecycleEventArgs;
         }
     }
 
-    /**
-     * @param $obj
-     * @return Product
-     */
-    private function castProduct($obj) : Product{
+    private function castProduct($obj): Product
+    {
         return $obj;
     }
 }

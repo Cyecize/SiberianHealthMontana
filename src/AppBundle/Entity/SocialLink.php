@@ -2,37 +2,22 @@
 
 namespace AppBundle\Entity;
 
+use AppBundle\Repository\SocialLinkRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * SocialLink
- *
- * @ORM\Table(name="social_links")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\SocialLinkRepository")
- */
+#[ORM\Table(name: 'social_links')]
+#[ORM\Entity(repositoryClass: SocialLinkRepository::class)]
 class SocialLink
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="icon", type="string", length=100)
-     */
+    #[ORM\Column(name: 'icon', type: 'string', length: 100)]
     private $icon;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="link", type="string", length=255)
-     */
+    #[ORM\Column(name: 'link', type: 'string', length: 255)]
     private $link;
 
 

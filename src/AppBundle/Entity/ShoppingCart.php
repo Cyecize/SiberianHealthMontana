@@ -2,49 +2,42 @@
 
 namespace AppBundle\Entity;
 
-use Doctrine\Common\Collections\ArrayCollection;
+use AppBundle\Repository\ShoppingCartRepository;
 use Doctrine\ORM\Mapping as ORM;
-use Doctrine\ORM\Mapping\JoinColumn;
-use Doctrine\ORM\Mapping\OneToOne;
 
-/**
- * ShoppingCart
- *
- * @ORM\Table(name="shopping_carts")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\ShoppingCartRepository")
- */
+#[ORM\Table(name: 'shopping_carts')]
+#[ORM\Entity(repositoryClass: ShoppingCartRepository::class)]
 class ShoppingCart
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="user_id", type="integer", unique=true)
-     */
+    #[ORM\Column(name: 'user_id', type: 'integer', unique: true, insertable: false, updatable: false)]
     private $userId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="raw_products", type="text")
-     */
+    #[ORM\Column(name: 'raw_products', type: 'text')]
     private $rawProducts;
 
+    #[ORM\OneToOne(targetEntity: User::class, inversedBy: 'cart')]
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
+    private $user;
 
-    /**
-     * @var ArrayCollection
-     * @ORM\OneToMany(targetEntity="AppBundle\Entity\User", mappedBy="cart", fetch="EAGER")
-     * @ORM\JoinColumn(name="user_id", referencedColumnName="id")
-     */
-    private $users;
+    public function getUser(): ?User
+    {
+        return $this->user;
+    }
+
+    public function setUser(?User $user): self
+    {
+        $this->user = $user;
+        if ($user !== null) {
+            $this->userId = $user->getId();
+        }
+
+        return $this;
+    }
 
 
     /**

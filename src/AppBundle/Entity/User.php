@@ -3,71 +3,38 @@
 namespace AppBundle\Entity;
 
 use AppBundle\Constant\Config;
+use AppBundle\Repository\UserRepository;
 use Doctrine\ORM\Mapping as ORM;
-use Doctrine\ORM\Mapping\JoinColumn;
-use Doctrine\ORM\Mapping\OneToOne;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
-/**
- * User
- *
- * @ORM\Table(name="users")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\UserRepository")
- */
-class User implements UserInterface
+#[ORM\Table(name: 'users')]
+#[ORM\Entity(repositoryClass: UserRepository::class)]
+class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="username", type="string", length=50, unique=true)
-     */
+    #[ORM\Column(name: 'username', type: 'string', length: 50, unique: true)]
     private $username;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="email", type="string", length=50, unique=true)
-     */
+    #[ORM\Column(name: 'email', type: 'string', length: 50, unique: true)]
     private $email;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="password", type="string", length=255)
-     */
+    #[ORM\Column(name: 'password', type: 'string', length: 255)]
     private $password;
 
     private $confPassword;
 
-    /**
-     * @var \DateTime
-     *
-     * @ORM\Column(name="date_registered", type="datetime")
-     */
+    #[ORM\Column(name: 'date_registered', type: 'datetime')]
     private $dateRegistered;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="authority_level", type="integer")
-     */
+    #[ORM\Column(name: 'authority_level', type: 'integer')]
     private $authorityLevel;
 
-
-    /**
-     * @var ShoppingCart
-     * @ORM\ManyToOne(targetEntity="AppBundle\Entity\ShoppingCart", inversedBy="users" , fetch="EAGER")
-     *  @ORM\JoinColumn(name="id", referencedColumnName="user_id")
-     */
+    #[ORM\OneToOne(targetEntity: ShoppingCart::class, mappedBy: 'user')]
     private $cart;
 
 
@@ -154,7 +121,7 @@ class User implements UserInterface
      *
      * @return string
      */
-    public function getPassword()
+    public function getPassword(): ?string
     {
         return $this->password;
     }
@@ -227,54 +194,48 @@ class User implements UserInterface
     /**
      * @return mixed
      */
-    public function getCart(): ShoppingCart
+    public function getCart(): ?ShoppingCart
     {
         return $this->cart;
     }
 
-
-    /**
-     * Returns the roles granted to the user.
-     *
-     * <code>
-     * public function getRoles()
-     * {
-     *     return array('ROLE_USER');
-     * }
-     * </code>
-     *
-     * Alternatively, the roles might be stored on a ``roles`` property,
-     * and populated in any number of different ways when the user object
-     * is created.
-     *
-     * @return (Role|string)[] The user roles
-     */
-    public function getRoles()
+    public function getUserIdentifier(): string
     {
-        return array('ROLE_USER');
+        return (string) $this->username;
     }
 
-    /**
-     * Returns the salt that was originally used to encode the password.
-     *
-     * This can return null if the password was not encoded using a salt.
-     *
-     * @return string|null The salt
-     */
-    public function getSalt()
+    public function getRoles(): array
     {
-        //i might implement salt
+        return ['ROLE_USER'];
     }
 
-    /**
-     * Removes sensitive data from the user.
-     *
-     * This is important if, at any given point, sensitive information like
-     * the plain-text password is stored on this object.
-     */
-    public function eraseCredentials()
+    public function getSalt(): ?string
     {
-        //wtf is that
+        return null;
+    }
+
+    public function eraseCredentials(): void
+    {
+    }
+
+    public function __serialize(): array
+    {
+        return [
+            'id' => $this->id,
+            'username' => $this->username,
+            'email' => $this->email,
+            'password' => $this->password,
+            'authorityLevel' => $this->authorityLevel,
+        ];
+    }
+
+    public function __unserialize(array $data): void
+    {
+        $this->id = $data['id'] ?? null;
+        $this->username = $data['username'] ?? null;
+        $this->email = $data['email'] ?? null;
+        $this->password = $data['password'] ?? null;
+        $this->authorityLevel = $data['authorityLevel'] ?? Config::$CASUAL_USER_LEVEL;
     }
 
     public function isValidUsername(): bool

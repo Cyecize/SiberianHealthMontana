@@ -2,55 +2,26 @@
 
 namespace AppBundle\Entity;
 
-use AppBundle\Entity\ProductCategory;
-use Doctrine\Common\Collections\ArrayCollection;
+use AppBundle\Repository\ProductCategoryRepository;
 use Doctrine\ORM\Mapping as ORM;
-use Doctrine\ORM\Mapping\JoinColumn;
-use Doctrine\ORM\Mapping\OneToOne;
 
-/**
- * ProductCategory
- *
- * @ORM\Table(name="product_categories")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\ProductCategoryRepository")
- */
+#[ORM\Table(name: 'product_categories')]
+#[ORM\Entity(repositoryClass: ProductCategoryRepository::class)]
 class ProductCategoryForCreation
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="parent_id", type="integer" )
-     */
+    #[ORM\Column(name: 'parent_id', type: 'integer')]
     public $parentId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="category_name", type="string", length=50)
-     */
+    #[ORM\Column(name: 'category_name', type: 'string', length: 50)]
     private $categoryName;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="latin_name", type="string", length=70)
-     */
+    #[ORM\Column(name: 'latin_name', type: 'string', length: 70)]
     private $latinName;
-
-    /**
-     * @var ArrayCollection
-     * @ORM\OneToMany(targetEntity="AppBundle\Entity\Product", mappedBy="fatherCategory")
-     */
-    private $products;
 
 
     public function __construct()

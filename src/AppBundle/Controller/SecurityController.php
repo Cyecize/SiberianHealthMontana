@@ -11,30 +11,26 @@ namespace AppBundle\Controller;
 use AppBundle\Constant\Config;
 use AppBundle\Entity\ShoppingCart;
 use AppBundle\Entity\User;
-use AppBundle\Entity\UserPasswordChange;
-use AppBundle\Form\UserPasswordType;
 use AppBundle\Form\UserType;
-use AppBundle\Service\CartManager;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Bundle\FrameworkBundle\Controller\Controller;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Route;
-use Symfony\Component\Security\Core\Encoder\UserPasswordEncoderInterface;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
-class SecurityController extends Controller
+class SecurityController extends AbstractController
 {
-    function isUserLogged()
+    public function __construct(private EntityManagerInterface $entityManager)
     {
-        return $this->get('security.authorization_checker')->isGranted('ROLE_USER', 'ROLES');  //when user is logged
     }
 
-    /**
-     * @Route("/login", name="security_login")
-     * @param AuthenticationUtils $authUtils
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    function isUserLogged(): bool
+    {
+        return $this->isGranted('ROLE_USER');
+    }
 
+    #[Route('/login', name: 'security_login')]
     public function loginAction(AuthenticationUtils $authUtils, Request $request)
     {
         $info = $request->get('info');
@@ -44,14 +40,12 @@ class SecurityController extends Controller
             return $this->redirectToRoute("homepage");
         $lastUsername = null;
         $error = $authUtils->getLastAuthenticationError();
-        // get the login error if there is one
 
-        // last username entered by the user
         $lastUsername = $authUtils->getLastUsername();
 
         if ($error != null) {
             $error = "Wrong Password!";
-            $repo = $this->getDoctrine()->getRepository(User::class);
+            $repo = $this->entityManager->getRepository(User::class);
             $existingUser = $repo->findOneBy(array("username" => $lastUsername));
             if ($existingUser == null)
                 $existingUser = $repo->findOneBy(array("email" => $lastUsername));
@@ -61,29 +55,23 @@ class SecurityController extends Controller
             }
         }
 
-
         return $this->render("default/login-register.html.twig",
             array(
                 "last_username" => $lastUsername,
                 "error" => $error,
                 "userform" => new User(),
                 'form' => $userForm->createView(),
-                'info'=>$info
+                'info' => $info
             ));
-
     }
 
-    /**
-     * @Route("/register", name="security_register")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
-    public function registerAction(Request $request)
+    #[Route('/register', name: 'security_register')]
+    public function registerAction(Request $request, UserPasswordHasherInterface $passwordHasher)
     {
         if ($this->isUserLogged())
             return $this->redirectToRoute("homepage");
 
-        $userRepo = $this->getDoctrine()->getRepository(User::class);
+        $userRepo = $this->entityManager->getRepository(User::class);
         $user = new User();
         $userForm = $this->createForm(UserType::class, $user);
         $userForm->handleRequest($request);
@@ -100,7 +88,7 @@ class SecurityController extends Controller
             if (!$user->isValidUsername()) {
                 $error = "Невалидно потребителско име!";
                 $user->setUsername("");
-                goto  escape;
+                goto escape;
             }
             //end validate username
             //validate email
@@ -108,41 +96,40 @@ class SecurityController extends Controller
             if ($email != null) {
                 $error = "E-Mail адресът е зает!";
                 $user->setEmail("");
-                goto  escape;
+                goto escape;
             }
             if (!filter_var($user->getEmail(), FILTER_VALIDATE_EMAIL)) {
                 $error = "Невалиден E-Mail адрес!";
                 $user->setEmail("");
-                goto  escape;
+                goto escape;
             }
             //end email validation
             //password validation
             if ($user->getPassword() != $user->getConfPassword()) {
                 $error = "Паролите не съвпадат";
-                goto  escape;
+                goto escape;
             }
             if (strlen($user->getPassword()) < Config::$PASSWORD_MIN_LEN) {
                 $error = "Паролата е под 6 знака";
                 goto escape;
             }
 
-            $user->setPassword($this->get('security.password_encoder')->encodePassword($user, $user->getPassword()));
+            $user->setPassword($passwordHasher->hashPassword($user, $user->getPassword()));
 
-            $entityManager = $this->getDoctrine()->getManager();
+            $entityManager = $this->entityManager;
             $entityManager->persist($user);
             $entityManager->flush();
 
             //IMPORTANT SET UP CART
-            $userDb = $this->getDoctrine()->getRepository(User::class)->findOneBy(array('username' => $user->getUsername()));
+            $userDb = $this->entityManager->getRepository(User::class)->findOneBy(array('username' => $user->getUsername()));
             $shoppingCart = new ShoppingCart();
-            $shoppingCart->setUserId($userDb->getId());
+            $shoppingCart->setUser($userDb);
             $shoppingCart->setRawProducts("");
 
             $entityManager->persist($shoppingCart);
             $entityManager->flush();
 
-            return $this->redirectToRoute("security_login", ['info'=>"Успешна регистрация!"]);
-
+            return $this->redirectToRoute("security_login", ['info' => "Успешна регистрация!"]);
         }
 
         escape:
@@ -152,23 +139,13 @@ class SecurityController extends Controller
             "userform" => $user,
             'form' => $userForm->createView(),
             "error" => $error,
-            'info'=>null,
+            'info' => null,
         ));
-
     }
 
-    /**
-     * This is the route the user can use to logout.
-     *
-     * But, this will never be executed. Symfony will intercept this first
-     * and handle the logout automatically. See logout in app/config/security.yml
-     *
-     * @Route("/logout/", name="security_logout")
-     */
-    public function logoutAction()
+    #[Route('/logout/', name: 'security_logout')]
+    public function logoutAction(): void
     {
         throw new \Exception('This should never be reached!');
     }
-
-
 }

@@ -1,26 +1,28 @@
-# Stage 1: Install Composer dependencies on PHP 7.4 (highest PHP version compatible with Symfony 3.4 / Doctrine Annotations 1.6)
-FROM php:7.4-cli AS builder
+# Stage 1: Install Composer dependencies on PHP 8.5 (newest PHP supported by Symfony 7.4 LTS)
+FROM composer:2 AS composer_bin
 
-RUN sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g; /buster-updates/d' /etc/apt/sources.list \
-    && apt-get update -qq \
+FROM php:8.5-cli AS builder
+
+RUN apt-get update -qq \
     && apt-get install -y -qq --no-install-recommends unzip git \
     && rm -rf /var/lib/apt/lists/*
 
+COPY --from=composer_bin /usr/bin/composer /usr/bin/composer
+
 WORKDIR /build
 
-COPY composer.json composer.lock composer.phar ./
+COPY composer.json composer.lock ./
 COPY app ./app
 COPY bin ./bin
 COPY src ./src
 COPY web ./web
 
-RUN php -d memory_limit=-1 composer.phar install --no-interaction --no-dev --no-scripts --optimize-autoloader
+RUN php -d memory_limit=-1 /usr/bin/composer install --no-interaction --no-dev --no-scripts --optimize-autoloader
 
-# Stage 2: Slim PHP 7.4 + Apache runtime (no Composer/git/unzip)
-FROM php:7.4-apache
+# Stage 2: Slim PHP 8.5 + Apache runtime (no Composer/git/unzip)
+FROM php:8.5-apache
 
-RUN sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g; /buster-updates/d' /etc/apt/sources.list \
-    && apt-get update -qq \
+RUN apt-get update -qq \
     && apt-get install -y -qq --no-install-recommends libfreetype6-dev libjpeg62-turbo-dev libpng-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" pdo_mysql gd \
@@ -30,7 +32,7 @@ RUN sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive
 RUN { \
       echo "display_errors = Off"; \
       echo "log_errors = On"; \
-      echo "error_reporting = E_ALL & ~E_DEPRECATED & ~E_NOTICE & ~E_WARNING"; \
+      echo "error_reporting = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED"; \
       echo "upload_max_filesize = 20M"; \
       echo "post_max_size = 25M"; \
       echo "memory_limit = 256M"; \

@@ -2,80 +2,41 @@
 
 namespace AppBundle\Entity;
 
+use AppBundle\Repository\UserAddressRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * UserAddress
- *
- * @ORM\Table(name="user_addresses")
- * @ORM\Entity(repositoryClass="AppBundle\Repository\UserAddressRepository")
- */
+#[ORM\Table(name: 'user_addresses')]
+#[ORM\Entity(repositoryClass: UserAddressRepository::class)]
 class UserAddress
 {
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="id", type="integer")
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="AUTO")
-     */
+    #[ORM\Column(name: 'id', type: 'integer')]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'AUTO')]
     private $id;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="user_id", type="integer")
-     */
+    #[ORM\Column(name: 'user_id', type: 'integer')]
     private $userId;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="full_name", type="string", length=100, nullable=false)
-     */
+    #[ORM\Column(name: 'full_name', type: 'string', length: 100, nullable: false)]
     private $fullName;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="phone_number", type="string", length=15, nullable=false)
-     */
+    #[ORM\Column(name: 'phone_number', type: 'string', length: 15, nullable: false)]
     private $phoneNumber;
 
-
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="address", type="string", length=100)
-     */
+    #[ORM\Column(name: 'address', type: 'string', length: 100)]
     private $address;
 
-    /**
-     * @var string
-     *
-     * @ORM\Column(name="residential", type="string", length=45, nullable=false)
-     */
+    #[ORM\Column(name: 'residential', type: 'string', length: 45, nullable: false)]
     private $residential;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="post_code", type="integer")
-     */
+    #[ORM\Column(name: 'post_code', type: 'integer')]
     private $postCode;
 
-    /**
-     * @var int
-     *
-     * @ORM\Column(name="township_id", type="integer")
-     */
+    #[ORM\Column(name: 'township_id', type: 'integer', insertable: false, updatable: false)]
     private $townshipId;
 
-    /**
-     * @var Township
-     * @ORM\ManyToOne(targetEntity="AppBundle\Entity\Township", inversedBy="addresses" , fetch="EAGER")
-     * @ORM\JoinColumn(name="township_id", referencedColumnName="id")
-     */
+    #[ORM\ManyToOne(targetEntity: Township::class, inversedBy: 'addresses', fetch: 'EAGER')]
+    #[ORM\JoinColumn(name: 'township_id', referencedColumnName: 'id')]
     private $townShip;
 
     /**

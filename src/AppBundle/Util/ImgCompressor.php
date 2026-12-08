@@ -8,10 +8,10 @@
 namespace AppBundle\Util;
 
 use Exception;
-use function PHPSTORM_META\elementType;
 
 class ImgCompressor {
-	
+	private array $setting;
+
 	function __construct($setting) {
 		$this->setting = $setting;
 	}
@@ -68,9 +68,6 @@ class ImgCompressor {
             throw new Exception('format not supported');
         }
 
-		
-		// image destroy
-		imagedestroy($im);
 		
 		// output original image & compressed image
 		$im_size = filesize($im_output);

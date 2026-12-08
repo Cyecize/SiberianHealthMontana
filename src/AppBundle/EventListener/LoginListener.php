@@ -10,32 +10,25 @@ namespace AppBundle\EventListener;
 
 use AppBundle\Entity\User;
 use AppBundle\Service\CartManager;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\HttpFoundation\Session\Session;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Security\Http\Event\InteractiveLoginEvent;
 
 class LoginListener
 {
+    private EntityManagerInterface $entityManager;
+    private CartManager $cartManager;
 
-    /**
-     * @var \Doctrine\ORM\EntityManager|object
-     */
-    private $entityManager;
-
-    /**
-     * @var User
-     */
-    private $user;
-
-    public function __construct(ContainerInterface $container)
+    public function __construct(EntityManagerInterface $entityManager, CartManager $cartManager)
     {
-       $this->entityManager = $container->get('doctrine.orm.entity_manager');
-       $this->user = $container->get('security.token_storage')->getToken()->getUser();
+        $this->entityManager = $entityManager;
+        $this->cartManager = $cartManager;
     }
 
-    public function onSecurityInteractiveLogin(InteractiveLoginEvent $event)
+    public function onSecurityInteractiveLogin(InteractiveLoginEvent $event): void
     {
-       $cartManager = new CartManager($this->entityManager);
-       $cartManager->mergeCartWithDb($this->user, $this->entityManager);
+        $user = $event->getAuthenticationToken()->getUser();
+        if ($user instanceof User) {
+            $this->cartManager->mergeCartWithDb($user, $this->entityManager);
+        }
     }
 }

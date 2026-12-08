@@ -7,42 +7,32 @@ use AppBundle\Constant\ConstantValues;
 use AppBundle\Entity\HomeFlexBanner;
 use AppBundle\Entity\Notification;
 use AppBundle\Entity\PasswordRecovery;
-use AppBundle\Entity\ProductCategory;
-use AppBundle\Entity\ProductOrder;
-use AppBundle\Entity\SocialLink;
 use AppBundle\Entity\User;
-use AppBundle\Form\ProductCategoryType;
-use AppBundle\Repository\SocialLinkRepository;
-use AppBundle\Service\CartManager;
 use AppBundle\Service\DoctrineNotificationManager;
-use AppBundle\Service\TwigInformer;
 use AppBundle\Service\ProductManager;
+use AppBundle\Service\TwigInformer;
 use AppBundle\Service\YamlParametersManager;
-use AppBundle\Util\CharacterTranslator;
-use AppBundle\Util\DirectoryCreator;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Route;
-use Swift_TransportException;
-use Symfony\Bundle\FrameworkBundle\Controller\Controller;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Security\Core\Encoder\UserPasswordEncoderInterface;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Routing\Attribute\Route;
 
-class DefaultController extends Controller
+class DefaultController extends AbstractController
 {
+    public function __construct(private EntityManagerInterface $entityManager)
+    {
+    }
 
-    //TODO WHEN UPDATING schema make sure that you remove the ProductCategoryForCreationClass
-    /**
-     * @Route("/", name="homepage")
-     * @param Request $request
-     * @param ProductManager $productManager
-     * @param TwigInformer $informator
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/', name: 'homepage')]
     public function indexAction(Request $request, ProductManager $productManager, TwigInformer $informator)
     {
-
         $informator->setError($request->get('error'));
-        // replace this example code with whatever you need
-        $banners = $this->getDoctrine()->getRepository(HomeFlexBanner::class)->findBy(array('hidden' => false));
+        $banners = $this->entityManager->getRepository(HomeFlexBanner::class)->findBy(array('hidden' => false));
 
         $trendingProds = $productManager->getTrendingProducts(ConstantValues::$MAX_PRODUCTS_PER_SLIDE, rand(0, 10));
         $trendingProdsP2 = $productManager->getTrendingProducts(ConstantValues::$MAX_PRODUCTS_PER_SLIDE, rand(10, 20));
@@ -58,14 +48,7 @@ class DefaultController extends Controller
         ]);
     }
 
-
-    /**
-     * @Route("/contacts", name="contacts")
-     * @param Request $request
-     * @param DoctrineNotificationManager $notificationManager
-     * @return \Symfony\Component\HttpFoundation\Response
-     * @throws \Exception
-     */
+    #[Route('/contacts', name: 'contacts')]
     public function contactsAction(Request $request, DoctrineNotificationManager $notificationManager)
     {
         $error = null;
@@ -104,22 +87,13 @@ class DefaultController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/about-us", name="about_us")
-     */
+    #[Route('/about-us', name: 'about_us')]
     public function aboutUsPage()
     {
-
         return $this->render('default/about-us.html.twig');
     }
 
-
-    /**
-     * @Route("/user/recover/{userSearchParam}", name="recover_user_password", defaults={"userSearchParam"=null})
-     * @param Request $request
-     * @param $userSearchParam
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/user/recover/{userSearchParam}', name: 'recover_user_password', defaults: ['userSearchParam' => null])]
     public function recoverPasswordAction(Request $request, $userSearchParam)
     {
         if ($this->getUser() != null)
@@ -128,7 +102,7 @@ class DefaultController extends Controller
         $error = $request->get('error');
         $success = $request->get('success');
 
-        $repo = $this->getDoctrine()->getRepository(User::class);
+        $repo = $this->entityManager->getRepository(User::class);
         $user = null;
         $hiddenMail = "";
         if ($userSearchParam != null) {
@@ -140,7 +114,7 @@ class DefaultController extends Controller
 
             if ($user == null) {
                 $error = "Не беше намерен потребител";
-                goto  escape;
+                goto escape;
             } else {
                 $success = "Потребителя беше намерен";
                 $hiddenMail = preg_replace("/.*?@/", "********", $user->getEmail());
@@ -159,18 +133,13 @@ class DefaultController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/user/recovery/sendCode/{userId}", name="recovery_send_code", defaults={"userId"=null})
-     * @param $userId
-     * @param \Swift_Mailer $mailer
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse
-     */
-    public function sendCodeToUserAction($userId, \Swift_Mailer $mailer)
+    #[Route('/user/recovery/sendCode/{userId}', name: 'recovery_send_code', defaults: ['userId' => null])]
+    public function sendCodeToUserAction($userId, MailerInterface $mailer)
     {
-        $user = $this->getDoctrine()->getRepository(User::class)->findOneBy(array('id' => $userId));
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(array('id' => $userId));
         if ($user == null)
             return $this->redirectToRoute('homepage');
-        $entityManager = $this->getDoctrine()->getManager();
+        $entityManager = $this->entityManager;
 
         $passwordRecovery = new PasswordRecovery();
         $passwordRecovery->setUserId($user->getId());
@@ -179,35 +148,26 @@ class DefaultController extends Controller
         $entityManager->flush();
 
         //send mail
-        $message = (new \Swift_Message("Забравена парола - Сибирско Здраве - Монтана"))
-            ->setFrom([YamlParametersManager::getMailerUsername() => Config::$MAILER_DISPLAY_NAME])
-            ->setTo($user->getEmail())
-            ->setBody($this->renderView(
+        $message = (new Email())
+            ->subject("Забравена парола - Сибирско Здраве - Монтана")
+            ->from(new Address(YamlParametersManager::getMailerUsername(), Config::$MAILER_DISPLAY_NAME))
+            ->to($user->getEmail())
+            ->html($this->renderView(
                 'mailing/forgotten-password.html.twig',
                 array('user' => $user, 'recoveryCode' => $passwordRecovery->getCode())
-            ),
-                'text/html');
+            ));
 
         try {
             $mailer->send($message);
-            $spool = $mailer->getTransport()->getSpool();
-            $transport = $this->get('swiftmailer.transport.real');
-
-            $spool->flushQueue($transport);
-        } catch (Swift_TransportException $e) {
+        } catch (TransportExceptionInterface $e) {
             return $this->redirectToRoute('recovery_retrieve_code', ['error' => "Имаше проблем с изпращането на адреса, моля свържете се с нас!"]);
         }
         //end send mail
 
         return $this->redirectToRoute('recovery_retrieve_code', ['success' => "Кодът за връщане на акаунта ви беше изпратен. Проверете в пощата."]);
-
     }
 
-    /**
-     * @Route("/user/recovery/enterCode", name="recovery_retrieve_code")
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
+    #[Route('/user/recovery/enterCode', name: 'recovery_retrieve_code')]
     public function retrieveCodeAction(Request $request)
     {
         $code = $request->get('code');
@@ -217,13 +177,13 @@ class DefaultController extends Controller
         $success = $request->get('success');
 
         if ($code != null) {
-            $passwordRecovery = $this->getDoctrine()->getRepository(PasswordRecovery::class)->findOneBy(array('code' => $code));
+            $passwordRecovery = $this->entityManager->getRepository(PasswordRecovery::class)->findOneBy(array('code' => $code));
             if ($passwordRecovery == null || time() - $passwordRecovery->getTime() > Config::$PASSWORD_RECOVERY_LEASE_TIME || $passwordRecovery->getIsUsed()) {
                 $error = "Невалиден или вече употребяван код";
-                goto  escape;
+                goto escape;
             }
 
-            $user = $this->getDoctrine()->getRepository(User::class)->findOneBy(array('id' => $passwordRecovery->getUserId()));
+            $user = $this->entityManager->getRepository(User::class)->findOneBy(array('id' => $passwordRecovery->getUserId()));
             if ($user == null || $username != $user->getUsername()) {
                 $error = "Невалидно потребилтеско име!";
                 goto escape;
@@ -231,7 +191,6 @@ class DefaultController extends Controller
 
             $isCodeValid = true;
             $success = "Въведете нова парола";
-
         }
 
         escape:
@@ -245,22 +204,16 @@ class DefaultController extends Controller
             ]);
     }
 
-    /**
-     * @Route("/user/recovery/commit/{code}", name="recovery_commit_code", defaults={"code"=null})
-     * @param Request $request
-     * @param $code
-     * @param UserPasswordEncoderInterface $encoder
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse
-     */
-    public function commitRecoverPassword(Request $request, $code, UserPasswordEncoderInterface $encoder)
+    #[Route('/user/recovery/commit/{code}', name: 'recovery_commit_code', defaults: ['code' => null])]
+    public function commitRecoverPassword(Request $request, $code, UserPasswordHasherInterface $passwordHasher)
     {
-        $passwordRecovery = $this->getDoctrine()->getRepository(PasswordRecovery::class)->findOneBy(array('code' => $code));
+        $passwordRecovery = $this->entityManager->getRepository(PasswordRecovery::class)->findOneBy(array('code' => $code));
         if ($passwordRecovery == null || time() - $passwordRecovery->getTime() > Config::$PASSWORD_RECOVERY_LEASE_TIME || $passwordRecovery->getIsUsed()) {
             $error = "Невалиден или вече употребяван код";
             return $this->redirectToRoute('recovery_retrieve_code', ['error' => $error]);
         }
 
-        $user = $this->getDoctrine()->getRepository(User::class)->findOneBy(array('id' => $passwordRecovery->getUserId()));
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(array('id' => $passwordRecovery->getUserId()));
         if ($user == null) {
             $error = "Потребителя не съществува";
             return $this->redirectToRoute('recovery_retrieve_code', ['error' => $error]);
@@ -278,57 +231,36 @@ class DefaultController extends Controller
             return $this->redirectToRoute('recovery_retrieve_code', ['error' => $error, 'code' => $code, 'username' => $user->getUsername()]);
         }
 
-
-        $passwordNew = $encoder->encodePassword($user, $password);
+        $passwordNew = $passwordHasher->hashPassword($user, $password);
         $user->setPassword($passwordNew);
 
-        $entityManager = $this->getDoctrine()->getManager();
-        $entityManager->merge($user);
+        $entityManager = $this->entityManager;
+        $entityManager->persist($user);
         $entityManager->flush();
 
-        $recoveries = $this->getDoctrine()->getRepository(PasswordRecovery::class)->findBy(array('userId' => $user->getId()));
+        $recoveries = $this->entityManager->getRepository(PasswordRecovery::class)->findBy(array('userId' => $user->getId()));
         foreach ($recoveries as $recovery)
             $entityManager->remove($recovery);
         $entityManager->flush();
 
         return $this->redirectToRoute('security_login');
-
     }
 
-    /**
-     *  Route("/order-email", name="about_email")
-     */
-    /* public function mailAction(CartManager $cartManager){
-         $order = $this->getDoctrine()->getRepository(ProductOrder::class)->findOneBy(array());
-         $forgetProds = $cartManager->forgeProductsFromCookie(json_decode($order->getShoppingCart()), $this->getDoctrine()->getManager());
-         return $this->render('mailing/order-accepted-message.html.twig',
-             [
-                 'order'=>$order,
-                 'forgedProducts'=>$forgetProds,
-             ]);
-     }
- */
-
-    /**
-     * @Route("/user/other/video", name="others_video")
-     */
-    public function videoPageAction(){
+    #[Route('/user/other/video', name: 'others_video')]
+    public function videoPageAction()
+    {
         return $this->render('static/video.html.twig');
     }
 
-    /**
-     * @Route("/user/other/catalog", name="others_catalog")
-     */
-    public function catalogPageAction(){
+    #[Route('/user/other/catalog', name: 'others_catalog')]
+    public function catalogPageAction()
+    {
         return $this->render('static/catalog.html.twig');
     }
 
-    /**
-     * @Route("/user/other/certificates", name="others_certificates")
-     */
-    public function certificatesPageAction(){
+    #[Route('/user/other/certificates', name: 'others_certificates')]
+    public function certificatesPageAction()
+    {
         return $this->render('static/certificates.html.twig');
     }
-
-
 }

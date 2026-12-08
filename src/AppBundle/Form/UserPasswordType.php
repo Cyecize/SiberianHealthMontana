@@ -18,20 +18,18 @@ class UserPasswordType extends  AbstractType
     /**
      * {@inheritdoc}
      */
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
             ->add('oldPassword')
             ->add('newPassword')
             ->add('confPassword');
+    }
 
-    }/**
- * {@inheritdoc}
- */
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(array(
-            'data_class' => 'AppBundle\Entity\UserPasswordChange'
-        ));
+        $resolver->setDefaults([
+            'data_class' => 'AppBundle\Entity\UserPasswordChange',
+        ]);
     }
 }
